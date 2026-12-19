@@ -2904,7 +2904,7 @@ python-roborock==7.26.1
 python-smarttub==0.0.47
 
 # homeassistant.components.systemnexa2
-python-sn2==0.4.0
+python-sn2==0.5.0
 
 # homeassistant.components.snoo
 python-snoo==0.8.3

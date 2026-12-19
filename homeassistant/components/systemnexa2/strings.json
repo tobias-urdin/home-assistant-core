@@ -39,9 +39,19 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "external_power": {
+        "name": "External power"
+      }
+    },
     "light": {
       "light": {
         "name": "Light"
+      }
+    },
+    "sensor": {
+      "battery_voltage": {
+        "name": "Battery voltage"
       }
     },
     "switch": {
@@ -68,6 +78,23 @@
     },
     "failed_to_initiate_connection": {
       "message": "Failed to initialize device with IP/hostname `{host}`, please verify that the device is powered on and reachable on port 3000"
+    }
+  },
+  "issues": {
+    "siren_silenced": {
+      "fix_flow": {
+        "abort": {
+          "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
+          "not_loaded": "The device is not available. Make sure it is powered on and reachable, then try again."
+        },
+        "step": {
+          "confirm": {
+            "description": "The siren on **{name}** is turned off. While the siren is off, the sensor does not report water to Home Assistant, so leaks will not be detected.\n\nSelect **Submit** to turn the siren back on.",
+            "title": "Turn on the siren on {name}"
+          }
+        }
+      },
+      "title": "Siren is turned off on {name}"
     }
   }
 }

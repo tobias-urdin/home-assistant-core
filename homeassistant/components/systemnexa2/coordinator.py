@@ -5,9 +5,12 @@ import logging
 
 import aiohttp
 from sn2 import (
+    BatteryData,
+    BatteryUpdate,
     ConnectionStatus,
     Device,
     DeviceInitializationError,
+    DeviceType,
     InformationData,
     NotConnectedError,
     OnOffSetting,
@@ -20,14 +23,20 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import DOMAIN
+from .const import DOMAIN, SIREN_SETTING
 
 _LOGGER = logging.getLogger(__name__)
 
 type SystemNexa2ConfigEntry = ConfigEntry[SystemNexa2DataUpdateCoordinator]
+
+
+def get_siren_issue_id(entry_id: str) -> str:
+    """Return the repair issue id for a silenced siren."""
+    return f"siren_silenced_{entry_id}"
 
 
 class InsufficientDeviceInformation(Exception):
@@ -38,12 +47,14 @@ class SystemNexa2Data:
     """Data container for System Nexa 2 device information."""
 
     __slots__ = (
+        "battery",
         "info_data",
         "on_off_settings",
         "state",
         "unique_id",
     )
 
+    battery: BatteryData | None
     info_data: InformationData
     unique_id: str
     on_off_settings: dict[str, OnOffSetting]
@@ -51,6 +62,7 @@ class SystemNexa2Data:
 
     def __init__(self) -> None:
         """Initialize the data container."""
+        self.battery = None
         self.state = None
         self.on_off_settings = {}
 
@@ -107,6 +119,7 @@ class SystemNexa2DataUpdateCoordinator(DataUpdateCoordinator[SystemNexa2Data]):
         self.data.unique_id = self.device.info_data.unique_id
         self.data.info_data = self.device.info_data
         self.data.update_settings(self.device.settings)
+        self._async_update_siren_issue(self.data)
         await self.device.connect()
 
     async def _async_handle_update(self, event: UpdateEvent) -> None:
@@ -120,6 +133,9 @@ class SystemNexa2DataUpdateCoordinator(DataUpdateCoordinator[SystemNexa2Data]):
                 self._state_received_once = True
             case SettingsUpdate(settings):
                 data.update_settings(settings)
+                self._async_update_siren_issue(data)
+            case BatteryUpdate(battery):
+                data.battery = battery
 
         if not _is_connected:
             self.async_set_update_error(ConnectionError("No connection to device"))
@@ -129,6 +145,31 @@ class SystemNexa2DataUpdateCoordinator(DataUpdateCoordinator[SystemNexa2Data]):
             and data.state is not None
         ):
             self.async_set_updated_data(data)
+
+    def _async_update_siren_issue(self, data: SystemNexa2Data) -> None:
+        """Create or remove the repair issue for a silenced siren.
+
+        With the siren silenced the WLS-01 does not report water locally, so
+        leaks would go unnoticed in Home Assistant.
+        """
+        if data.info_data.device_type is not DeviceType.WATER_LEAK_SENSOR:
+            return
+        issue_id = get_siren_issue_id(self.config_entry.entry_id)
+        siren = data.on_off_settings.get(SIREN_SETTING)
+        if siren is None or siren.is_enabled():
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            config_entry_id=self.config_entry.entry_id,
+            data={"entry_id": self.config_entry.entry_id},
+            is_fixable=True,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="siren_silenced",
+            translation_placeholders={"name": data.info_data.name},
+        )
 
     async def _async_sn2_call_with_error_handling(self, coro: Awaitable[None]) -> None:
         """Execute a coroutine with error handling."""

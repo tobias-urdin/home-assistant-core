@@ -28,6 +28,11 @@ async def async_get_config_entry_diagnostics(
         "device_info": async_redact_data(asdict(coordinator.data.info_data), TO_REDACT),
         "coordinator_available": coordinator.last_update_success,
         "state": coordinator.data.state,
+        "battery": (
+            asdict(coordinator.data.battery)
+            if coordinator.data.battery is not None
+            else None
+        ),
         "settings": {
             name: {
                 "name": setting.name,

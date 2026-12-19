@@ -267,3 +267,19 @@ async def test_coordinator_settings_update(
     state = hass.states.get("switch.outdoor_smart_plug_433_mhz")
     assert state is not None
     assert state.state == STATE_OFF
+
+
+@pytest.mark.parametrize("water_leak_sensor", [True], indirect=True)
+@pytest.mark.usefixtures("mock_system_nexa_2_device")
+async def test_water_leak_sensor_switches(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test that a water leak sensor gets neither a relay nor a siren switch."""
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert hass.states.get("switch.water_leak_sensor_433_mhz") is not None
+    assert hass.states.get("switch.water_leak_sensor_relay") is None
+    assert hass.states.get("switch.water_leak_sensor_siren") is None

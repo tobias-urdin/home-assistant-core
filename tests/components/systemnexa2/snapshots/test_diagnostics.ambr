@@ -1,6 +1,7 @@
 # serializer version: 1
 # name: test_diagnostics[False]
   dict({
+    'battery': None,
     'config_entry': dict({
       'device_id': '**REDACTED**',
       'host': '**REDACTED**',

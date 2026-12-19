@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Any, Final, override
 
+from sn2 import DeviceType
 from sn2.device import OnOffSetting
 
 from homeassistant.components.switch import (
@@ -46,7 +47,11 @@ SWITCH_TYPES: Final = [
         translation_key="physical_button",
         entity_category=EntityCategory.CONFIG,
     ),
+    # The WLS-01 "Siren" setting (siren_quiet) is intentionally not exposed:
+    # with the siren silenced the sensor no longer reports water locally.
 ]
+
+RELAY_DEVICE_TYPES: Final = frozenset({DeviceType.PLUG, DeviceType.SWITCH})
 
 
 async def async_setup_entry(
@@ -63,7 +68,7 @@ async def async_setup_entry(
         if switch_type.key == setting_name
     ]
 
-    if coordinator.data.info_data.dimmable is False:
+    if coordinator.data.info_data.device_type in RELAY_DEVICE_TYPES:
         entities.append(
             SystemNexa2SwitchPlug(
                 coordinator=coordinator,

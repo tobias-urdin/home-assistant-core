@@ -21,20 +21,43 @@ def dimmable(request: pytest.FixtureRequest) -> bool:
 
 
 @pytest.fixture
-def device_info(dimmable: bool) -> dict[str, Any]:
+def water_leak_sensor(request: pytest.FixtureRequest) -> bool:
+    """Return whether device is a water leak sensor (parametrize indirectly)."""
+    return getattr(request, "param", False)
+
+
+def _mock_on_off_setting(name: str, enabled: bool) -> MagicMock:
+    """Return a mocked on/off setting."""
+    setting = MagicMock(spec=OnOffSetting)
+    setting.name = name
+    setting.enable = AsyncMock()
+    setting.disable = AsyncMock()
+    setting.is_enabled = MagicMock(return_value=enabled)
+    return setting
+
+
+@pytest.fixture
+def device_info(dimmable: bool, water_leak_sensor: bool) -> dict[str, Any]:
     """Return device configuration based on type."""
     # Create mock settings (same for all devices)
-    mock_setting_433mhz = MagicMock(spec=OnOffSetting)
-    mock_setting_433mhz.name = "433Mhz"
-    mock_setting_433mhz.enable = AsyncMock()
-    mock_setting_433mhz.disable = AsyncMock()
-    mock_setting_433mhz.is_enabled = MagicMock(return_value=True)
+    mock_setting_433mhz = _mock_on_off_setting("433Mhz", True)
+    mock_setting_cloud = _mock_on_off_setting("Cloud Access", False)
 
-    mock_setting_cloud = MagicMock(spec=OnOffSetting)
-    mock_setting_cloud.name = "Cloud Access"
-    mock_setting_cloud.enable = AsyncMock()
-    mock_setting_cloud.disable = AsyncMock()
-    mock_setting_cloud.is_enabled = MagicMock(return_value=False)
+    if water_leak_sensor:
+        return {
+            "name": "Water Leak Sensor",
+            "model": "WLS-01",
+            "unique_id": "aabbccddee03",
+            "host": "10.0.0.102",
+            # The WLS-01 reports -1 when no water is detected
+            "initial_state": -1.0,
+            "settings": [
+                mock_setting_433mhz,
+                mock_setting_cloud,
+                _mock_on_off_setting("Siren", True),
+            ],
+            "dimmable": False,
+        }
 
     return {
         "name": "In-Wall Dimmer" if dimmable else "Outdoor Smart Plug",
